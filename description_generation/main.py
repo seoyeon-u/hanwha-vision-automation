@@ -1,4 +1,4 @@
-"""Generate one English caption per annotation JSON with resumable Excel export."""
+"""어노테이션 JSON별 영문 설명 생성과 엑셀 저장 및 중단 작업 재개"""
 from __future__ import annotations
 
 import asyncio
@@ -31,6 +31,7 @@ QUOTA_CODES = {
 }
 
 
+#API 오류 코드와 유형 추출
 def api_error_details(exc: APIStatusError) -> tuple[str, str]:
     """Extract machine-readable fields only; never log bodies, keys or headers."""
     body = getattr(exc, "body", None)
@@ -44,11 +45,13 @@ def api_error_details(exc: APIStatusError) -> tuple[str, str]:
     return tuple(fields)
 
 
+#API 크레딧 또는 사용 한도 오류 판별
 def is_quota_error(exc: APIStatusError) -> bool:
     code, error_type = api_error_details(exc)
     return code in QUOTA_CODES or error_type == "insufficient_quota"
 
 
+#API 오류 유형별 조치 안내 생성
 def api_error_hint(exc: APIStatusError) -> str:
     if is_quota_error(exc):
         return "API 크레딧/사용 한도 오류입니다. 해당 API 프로젝트의 Billing과 Limits를 확인한 뒤 다시 실행하세요."
@@ -61,6 +64,7 @@ def api_error_hint(exc: APIStatusError) -> str:
     return "API 오류 코드와 요청 설정을 확인하세요."
 
 
+#재시도 횟수와 서버 응답을 반영한 대기 시간 계산
 def retry_delay(exc: Exception, attempt: int) -> float:
     delay = min(cfg.RETRY_MAX_SECONDS, cfg.RETRY_BASE_SECONDS * 2 ** (attempt - 1) + random.uniform(0, 1))
     if isinstance(exc, APIStatusError):
@@ -79,6 +83,7 @@ def retry_delay(exc: Exception, attempt: int) -> float:
     return delay
 
 
+#재시도까지의 대기 시간을 나누어 비동기 대기
 async def wait_before_retry(delay: float) -> None:
     while delay > 0:
         chunk = min(delay, 30.0)
@@ -86,6 +91,7 @@ async def wait_before_retry(delay: float) -> None:
         delay -= chunk
 
 
+#콘솔 및 실행 로그 파일 설정
 def setup_logging() -> None:
     cfg.LOG_DIR.mkdir(parents=True, exist_ok=True)
     LOGGER.setLevel(logging.INFO)
@@ -101,6 +107,7 @@ class InvalidDescription(ValueError):
     pass
 
 
+#영문 설명의 형식과 길이 검증 및 공백 정리
 def validate_description(text: str) -> str:
     text = text.strip()
     if not text:
@@ -116,6 +123,7 @@ def validate_description(text: str) -> str:
     return " ".join(text.split())
 
 
+#이미지와 어노테이션을 바탕으로 API 호출 및 설명 생성
 async def generate_description(client: AsyncOpenAI, annotation: dict, image_url: str, check_api=None,
                                limiter=None, stats=None) -> str:
     # UTF-8 byte count is a conservative text estimate; image allowance is approximate.
@@ -169,6 +177,7 @@ async def generate_description(client: AsyncOpenAI, annotation: dict, image_url:
     raise RuntimeError("Retry loop exhausted")
 
 
+#초 단위 시간을 시·분·초 형식으로 변환
 def format_duration(seconds: float) -> str:
     seconds = max(0, math.ceil(seconds))
     hours, remainder = divmod(seconds, 3600)
@@ -176,6 +185,7 @@ def format_duration(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
 
+#처리 건수와 예상 남은 시간 기록
 def log_progress(processed: int, total: int, elapsed: float) -> None:
     remaining = max(0, total - processed)
     eta = format_duration(elapsed * remaining / processed) if processed else "계산 중"
@@ -184,6 +194,7 @@ def log_progress(processed: int, total: int, elapsed: float) -> None:
                 remaining, format_duration(elapsed), eta)
 
 
+#이미지 설명 일괄 생성 및 결과 저장
 async def run_async() -> int:
     started_at = time.monotonic()
     for name, directory in (("IMAGE_DIR", cfg.IMAGE_DIR), ("JSON_DIR", cfg.JSON_DIR)):
@@ -227,10 +238,12 @@ async def run_async() -> int:
     path_locks = defaultdict(asyncio.Lock)
     pending_files = iter(enumerate(files, 1))
 
+    #이전 사용 한도 오류에 따른 후속 API 요청 차단
     def check_api():
         if blocked_api_error is not None:
             raise blocked_api_error
 
+    #작업별 이미지 매칭과 설명 생성 및 체크포인트 기록
     async def worker():
         nonlocal client, success, failed, skipped, processed, blocked_api_error
         for index, json_path in pending_files:
@@ -294,6 +307,7 @@ async def run_async() -> int:
             processed += 1
             stats.completed.append(time.monotonic())
 
+    #처리 현황과 API 사용량 및 예상 남은 시간 기록
     def report():
         now = time.monotonic()
         elapsed = now - started_at
@@ -313,6 +327,7 @@ async def run_async() -> int:
                     stats.output_tokens if stats.usage_responses else "N/A", stats.usage_responses, stats.calls,
                     limiter.tokens, limiter.wait_seconds, format_duration(elapsed), eta)
 
+    #실행 중 진행 상황 주기적 기록
     async def reporter():
         while True:
             try:
@@ -347,10 +362,12 @@ async def run_async() -> int:
     return 130 if interrupted else (1 if failed or not saved else 0)
 
 
+#비동기 설명 생성 작업 실행
 def run() -> int:
     return asyncio.run(run_async())
 
 
+#로그 설정 및 설명 생성 프로그램 실행
 def main() -> int:
     setup_logging()
     try:

@@ -1,1 +1,1 @@
-"""Repository workflow package."""
+"""이미지 설명 생성 패키지"""

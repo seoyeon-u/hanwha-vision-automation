@@ -1,4 +1,4 @@
-"""Tkinter entry point for Labelme review extraction."""
+"""Tkinter 기반 LabelMe 검수 파일 추출 화면 실행"""
 import csv
 import queue
 import threading
@@ -14,6 +14,7 @@ else:
 
 
 class ReviewFilterApp:
+    #검수 파일 추출 화면과 작업 상태 초기화
     def __init__(self, root):
         self.root = root
         self.events = queue.Queue()
@@ -48,6 +49,7 @@ class ReviewFilterApp:
         self.results.pack(fill="both", expand=True)
         self.root.after(75, self.poll)
 
+    #입력 폴더 선택 및 경로 목록 추가
     def select_input(self):
         folder = filedialog.askdirectory(parent=self.root, title="입력 폴더 선택")
         if folder:
@@ -55,11 +57,13 @@ class ReviewFilterApp:
                 self.inputs.insert("end", "\n")
             self.inputs.insert("end", f'"{folder}"')
 
+    #출력 폴더 선택
     def select_output(self):
         folder = filedialog.askdirectory(parent=self.root, title="출력 폴더 선택")
         if folder:
             self.output.set(folder)
 
+    #작업 상태에 따른 입력 컨트롤 활성화 또는 비활성화
     def controls(self, enabled):
         self.running = not enabled
         state = "normal" if enabled else "disabled"
@@ -67,12 +71,14 @@ class ReviewFilterApp:
                        self.output_entry, self.start_button):
             widget.configure(state=state)
 
+    #작업 상태 확인 후 창 닫기
     def close(self):
         if self.running:
             messagebox.showinfo("처리 중", "복사와 기록 저장이 끝난 후 닫을 수 있습니다.", parent=self.root)
         else:
             self.root.destroy()
 
+    #입력 확인 및 백그라운드 추출 작업 시작
     def start(self):
         inputs = self.inputs.get("1.0", "end-1c")
         output = self.output.get().strip().strip('"')
@@ -87,7 +93,9 @@ class ReviewFilterApp:
         self.results.configure(state="disabled")
         threading.Thread(target=self.run, args=(inputs, Path(output)), daemon=True).start()
 
+    #검수 파일 추출 및 결과 이벤트 전달
     def run(self, inputs, output):
+        #작업 이벤트를 화면 갱신용 큐에 추가
         def notify(kind, value):
             self.events.put((kind, value))
 
@@ -98,12 +106,14 @@ class ReviewFilterApp:
         else:
             notify("done", result)
 
+    #화면 로그에 메시지 추가
     def append(self, message):
         self.results.configure(state="normal")
         self.results.insert("end", message + "\n")
         self.results.see("end")
         self.results.configure(state="disabled")
 
+    #작업 이벤트 확인 및 화면 상태 갱신
     def poll(self):
         # Limit work per callback so large batches leave the GUI responsive.
         for _ in range(150):
@@ -146,6 +156,7 @@ class ReviewFilterApp:
         self.root.after(75, self.poll)
 
 
+#검수 파일 추출 창 실행
 def main():
     window = tk.Tk()
     ReviewFilterApp(window)

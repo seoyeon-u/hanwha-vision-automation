@@ -19,6 +19,7 @@ IMAGEPATH_HEADERS = {"imagepath"}
 DESCRIPTION_HEADERS = {"descriptnion", "description"}
 
 
+#열 이름 비교를 위한 구분 문자와 대소문자 정규화
 def normalize_header(value: Any) -> str:
     return "".join(
         character
@@ -27,6 +28,7 @@ def normalize_header(value: Any) -> str:
     )
 
 
+#이미지 경로와 설명 열의 헤더 행 및 열 번호 검색
 def find_columns(worksheet: Worksheet) -> tuple[int, int, int] | None:
     """Return the header row and IMAGEPATH/DESCRIPTNION column indexes."""
     for header_row in range(1, min(worksheet.max_row, 20) + 1):
@@ -51,6 +53,7 @@ def find_columns(worksheet: Worksheet) -> tuple[int, int, int] | None:
     return None
 
 
+#이미지 경로에서 비교용 파일명 추출 및 정규화
 def normalize_imagepath(value: Any) -> str | None:
     if value is None:
         return None
@@ -67,6 +70,7 @@ def normalize_imagepath(value: Any) -> str | None:
     return filename.casefold()
 
 
+#하위 엑셀의 이미지 파일명별 설명 읽기
 def read_child_descriptions(child_path: Path) -> dict[str, Any]:
     workbook = load_workbook(child_path, read_only=True, data_only=True)
     descriptions: dict[str, Any] = {}
@@ -95,6 +99,7 @@ def read_child_descriptions(child_path: Path) -> dict[str, Any]:
     return descriptions
 
 
+#파일명이 일치하는 상위 엑셀의 설명 갱신 및 결과 저장
 def update_parent(
     parent_path: Path,
     output_path: Path,
@@ -127,10 +132,12 @@ def update_parent(
     return updated, matched_sheets
 
 
+#실제로 존재하는 XLSX 파일 경로인지 확인
 def is_excel_path(path: Path) -> bool:
     return path.is_file() and path.suffix.casefold() == ".xlsx"
 
 
+#유효한 XLSX 파일 경로 입력
 def ask_excel_path(prompt: str) -> Path:
     while True:
         path = Path(input(prompt).strip().strip('"')).expanduser()
@@ -139,12 +146,14 @@ def ask_excel_path(prompt: str) -> Path:
         print("존재하는 .xlsx 파일 경로를 입력해 주세요.")
 
 
+#상위 및 하위 엑셀 파일 경로 입력
 def ask_parent_and_child() -> tuple[Path, Path]:
     parent_path = ask_excel_path("부모 파일 경로 (수정 대상): ")
     child1_path = ask_excel_path("자식 파일 1 경로 (설명값): ")
     return parent_path, child1_path
 
 
+#엑셀 설명 병합 실행 및 결과 저장
 def main() -> int:
     print("부모 파일과 설명값이 있는 자식 파일의 경로를 차례로 입력하세요.")
     parent_path, child1_path = ask_parent_and_child()

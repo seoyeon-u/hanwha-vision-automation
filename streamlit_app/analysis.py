@@ -1,4 +1,4 @@
-"""Adapt CLI results and calculate dashboard-only inventory checks."""
+"""명령줄 도구의 집계 결과 변환 및 대시보드용 업로드 파일 상태 점검"""
 from __future__ import annotations
 
 import posixpath
@@ -32,6 +32,7 @@ class Folder:
     images: int
     objects: int
 
+    #이미지당 평균 객체 수 계산
     @property
     def average(self) -> float:
         return self.objects / self.images if self.images else 0.0
@@ -64,6 +65,7 @@ class Result:
     seconds: float = 0
 
 
+#어노테이션 폴더에 대응하는 이미지 폴더 후보 생성
 def image_folders(folder: PurePosixPath) -> list[PurePosixPath]:
     folders = [folder]
     for index, part in enumerate(folder.parts):
@@ -73,6 +75,7 @@ def image_folders(folder: PurePosixPath) -> list[PurePosixPath]:
     return folders
 
 
+#업로드 목록의 데이터 이상 점검 및 JSON과 이미지 매칭
 def inspect_dataset(dataset: Dataset) -> tuple[dict[str, list[Issue] | None], dict[str, str]]:
     """Use upload inventory for file checks independently of the CLI's object counts."""
     empty = [Issue(path, "Labelme shapes 배열이 비어 있습니다.") for path, info in dataset.valid.items()
@@ -128,16 +131,19 @@ def inspect_dataset(dataset: Dataset) -> tuple[dict[str, list[Issue] | None], di
     return {"empty": empty, "missing": missing, "invalid": dataset.json_issues, "mismatch": mismatches}, matched
 
 
+#검수 유형과 폴더 및 객체 클래스 기준으로 후보 필터링
 def filter_reviews(rows: list[ReviewRow], kind=None, folder=None, object_class=None) -> list[ReviewRow]:
     return [row for row in rows if (kind is None or row.kind == kind)
             and (folder is None or row.folder == folder)
             and (object_class is None or row.object_class == object_class)]
 
 
+#엑셀에서 사용할 수 없는 제어 문자의 이스케이프 변환
 def excel_text(value: str) -> str:
     return EXCEL_CONTROL.sub(lambda match: f"\\u{ord(match[0]):04x}", value)
 
 
+#수식으로 해석된 셀을 문자열로 변환 후 다운로드용 바이트 생성
 def workbook_bytes(path: Path) -> bytes:
     # These reports contain no intended formulas. Preserve user-supplied text as text.
     workbook = load_workbook(path)
@@ -154,10 +160,12 @@ def workbook_bytes(path: Path) -> bytes:
         workbook.close()
 
 
+#기준 폴더에 대한 상대 경로 생성
 def relative(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
+#선택한 분석 모드에 따라 데이터셋 집계 및 검수 결과 생성
 def run_analysis(dataset: Dataset, mode: str) -> Result:
     if mode not in ANALYSIS_OPTIONS.values():
         raise ValueError("지원하지 않는 분석 옵션입니다.")

@@ -1,4 +1,4 @@
-"""Plotly figures driven by the dashboard's measured results."""
+"""대시보드 집계 결과의 Plotly 그래프 생성"""
 from __future__ import annotations
 
 import pandas as pd
@@ -10,6 +10,7 @@ PALETTE = ["#2356BE", "#3779DD", "#5EA5E7", "#137F95", "#26957C", "#685DC0",
            "#B16DC8", "#C97C36", "#A84175", "#53748F", "#D3A132"]
 
 
+#클래스별 객체 수 막대그래프와 비율 원그래프 생성
 def object_figures(counts: dict[str, int]) -> tuple[go.Figure, go.Figure]:
     rows = sorted(counts.items(), key=lambda item: -item[1])
     labels, values = map(list, zip(*rows)) if rows else ([], [])
@@ -33,6 +34,7 @@ def object_figures(counts: dict[str, int]) -> tuple[go.Figure, go.Figure]:
     return bar, pie
 
 
+#선택 지표의 상위 20개 폴더 가로 막대그래프 생성
 def folder_figure(frame: pd.DataFrame, metric: str) -> go.Figure:
     comparison = frame.sort_values(metric, ascending=False, kind="stable").head(20)
     figure = px.bar(comparison.iloc[::-1], x=metric, y="폴더", orientation="h", text=metric,

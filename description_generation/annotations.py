@@ -1,4 +1,4 @@
-"""Discover, parse, and match Labelme inputs for Description generation."""
+"""설명 생성용 LabelMe JSON 탐색과 파싱 및 이미지 매칭"""
 from __future__ import annotations
 
 import base64
@@ -19,12 +19,14 @@ STRUCTURAL_KEYS = {"label", "points", "group_id", "shape_type", "mask"}
 VEHICLES = {"light tactical vehicle", "tank", "self-propelled artillery", "armored vehicle", "civilian vehicle"}
 
 
+#문자열과 목록 요소에 값 매핑 적용
 def map_values(value, mapping: dict):
     if isinstance(value, list):
         return [map_values(item, mapping) for item in value]
     return mapping.get(value, value) if isinstance(value, str) else value
 
 
+#숫자 접미사를 유지한 무기 이름 번역
 def translate_weapon(value):
     if isinstance(value, list):
         return [translate_weapon(item) for item in value]
@@ -36,6 +38,7 @@ def translate_weapon(value):
     return value
 
 
+#Labelme JSON 검증 및 이미지 경로와 객체 정보 추출
 def parse_annotation(path: Path) -> tuple[str, dict]:
     with path.open(encoding="utf-8-sig") as handle:
         raw = json.load(handle)
@@ -85,6 +88,7 @@ def parse_annotation(path: Path) -> tuple[str, dict]:
 
 
 class ImageMatcher:
+    #JSON과 매칭할 이미지의 상대 경로 인덱스 생성
     def __init__(self, root: Path, json_root: Path | None = None):
         self.root = root.resolve()
         self.json_root = (cfg.JSON_DIR if json_root is None else json_root).resolve()
@@ -103,6 +107,7 @@ class ImageMatcher:
                 last_report = time.monotonic()
         LOGGER.info("이미지 목록 생성 완료: 이미지 %d개 (파일 내용은 작업별로 읽습니다)", images)
 
+    #JSON의 상대 경로 또는 기본 파일명으로 대응 이미지 탐색
     def resolve(self, json_path: Path) -> Path:
         relative = json_path.resolve().relative_to(self.json_root)
         key = relative.with_suffix("").as_posix().casefold()
@@ -123,6 +128,7 @@ class ImageMatcher:
                                 "with a supported image extension")
 
 
+#이미지 검증 및 API 입력용 데이터 URL 변환
 def image_data_url(path: Path) -> str:
     # Pillow verifies the input and converts unsupported BMP/TIFF to API-compatible PNG.
     with Image.open(path) as image:
@@ -139,6 +145,7 @@ def image_data_url(path: Path) -> str:
     return f"data:{mime};base64," + base64.b64encode(content).decode("ascii")
 
 
+#JSON과 이미지의 경로 및 내용에 기반한 재개 키 생성
 def scoped_resume_keys(files, matcher):
     """Bind results to both sources. Workers call this for one job in a thread."""
     keys = {}
@@ -161,6 +168,7 @@ def scoped_resume_keys(files, matcher):
     return keys
 
 
+#제외 목록을 반영한 처리 대상 JSON 탐색
 def discover_annotations():
     excluded_names = {name.casefold() for name in cfg.EXCLUDED_JSON_FILES}
     files = []

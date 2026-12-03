@@ -1,4 +1,4 @@
-"""Match and copy Labelme review pairs and record processing results."""
+"""LabelMe 검수용 이미지와 JSON 매칭·복사 및 처리 결과 기록"""
 import csv
 import json
 import os
@@ -17,9 +17,11 @@ CSV_COLUMNS = (
 )
 
 
+#입력 경로에서 이미지와 JSON 탐색 및 폴더·기본 파일명별 분류
 def collect_files(input_text, groups, report):
     seen = set()
 
+    #지원 파일의 중복 확인 및 이미지·JSON 그룹 등록
     def add(path):
         if path.suffix.lower() not in EXTENSIONS:
             return
@@ -56,6 +58,7 @@ def collect_files(input_text, groups, report):
             report(value, f"경로 처리 실패 ({exc})")
 
 
+#이름 충돌 확인 후 이미지와 JSON 쌍 복사
 def copy_pair(image, annotation, output):
     """Reserve both names exclusively before copying either source."""
     reserved = []
@@ -89,6 +92,7 @@ def copy_pair(image, annotation, output):
     return True, False, ""
 
 
+#객체가 있는 이미지·JSON 쌍 복사 및 처리 내역 기록
 def extract(input_text, output, notify):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -100,6 +104,7 @@ def extract(input_text, output, notify):
         writer = csv.writer(log)
         writer.writerow(CSV_COLUMNS)
 
+        #입력 경로 오류의 CSV 기록 및 화면 알림
         def report(path, reason):
             stats["input_warnings"] += 1
             name = Path(path).name

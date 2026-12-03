@@ -1,4 +1,4 @@
-"""Validate uploaded datasets and keep all archive paths relative."""
+"""업로드 데이터셋 검증 및 압축 파일 내부 경로의 상대 경로 제한"""
 from __future__ import annotations
 
 import json
@@ -30,6 +30,7 @@ class Upload(Protocol):
     name: str
     size: int
 
+    #업로드 파일의 원본 바이트 반환
     def getvalue(self) -> bytes: ...
 
 
@@ -56,11 +57,13 @@ class Dataset:
     upload_issues: list[Issue] = field(default_factory=list)
     seconds: float = 0
 
+    #등록 및 거부된 JSON을 포함한 전체 파일 수 계산
     @property
     def json_count(self) -> int:
         return len(self.annotations) + self.rejected_jsons
 
 
+#업로드 경로 검증 및 경로 구성 요소 분리
 def path_parts(name: str) -> tuple[str, ...]:
     name = name.replace("\\", "/").rstrip("/")
     parts = tuple(name.split("/"))
@@ -73,6 +76,7 @@ def path_parts(name: str) -> tuple[str, ...]:
     return parts
 
 
+#JSON 파싱 및 Labelme shapes 배열 검증
 def labelme(content: bytes) -> dict:
     data = json.loads(content)
     if not isinstance(data, dict) or not isinstance(data.get("shapes"), list):
@@ -80,10 +84,12 @@ def labelme(content: bytes) -> dict:
     return data
 
 
+#경로에서 이미지 파일명 추출
 def image_name(value: object) -> str:
     return value.replace("\\", "/").rsplit("/", 1)[-1].strip() if isinstance(value, str) else ""
 
 
+#JSON의 허용 중첩 깊이 검사
 def check_depth(data: object, depth: int = 0) -> None:
     if depth > 100:
         raise RecursionError("JSON 중첩 깊이가 100단계를 초과했습니다.")
@@ -93,6 +99,7 @@ def check_depth(data: object, depth: int = 0) -> None:
                 check_depth(value, depth + 1)
 
 
+#개별 파일과 ZIP 업로드 검증 및 분석용 데이터셋 구성
 def prepare_uploads(uploads: Iterable[Upload]) -> Dataset:
     started = time.perf_counter()
     dataset = Dataset()
@@ -100,6 +107,7 @@ def prepare_uploads(uploads: Iterable[Upload]) -> Dataset:
     folders = {}
     uploaded = expanded = scanned = 0
 
+    #경로 중복 및 충돌 검사 후 업로드 파일 등록
     def add(parts: tuple[str, ...], content: bytes) -> None:
         name = "/".join(parts)
         canonical = tuple(unicodedata.normalize("NFC", part).casefold() for part in parts)

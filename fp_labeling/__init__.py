@@ -1,1 +1,1 @@
-"""Repository workflow package."""
+"""오탐 검수 파일 추출 패키지"""

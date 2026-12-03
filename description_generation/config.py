@@ -1,4 +1,4 @@
-"""Edit settings here. .env contains ONLY OPENAI_API_KEY."""
+"""설명 생성 설정 관리 및 .env 내 OPENAI_API_KEY 보관"""
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]

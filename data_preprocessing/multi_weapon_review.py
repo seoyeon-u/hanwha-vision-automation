@@ -1,4 +1,4 @@
-"""Extract JSON annotations that contain multiple weapon-type entries."""
+"""복수 무기타입이 입력된 JSON 어노테이션 추출"""
 
 from __future__ import annotations
 
@@ -78,6 +78,7 @@ class ReviewResult:
     timings: dict[str, float] = field(default_factory=dict)
 
 
+#무기타입 원본 값의 보고서용 문자열 변환
 def _raw_value(value: object) -> str:
     if isinstance(value, str):
         return value
@@ -86,10 +87,12 @@ def _raw_value(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+#유효한 무기타입 값과 형식 경고 추출
 def _extract_weapon_entries(value: object) -> tuple[list[str], list[str]]:
     entries: list[str] = []
     notices: list[str] = []
 
+    #단일 입력값에서 무기타입 항목 추가 또는 형식 경고 기록
     def add(item: object) -> None:
         if item is None:
             return
@@ -110,6 +113,7 @@ def _extract_weapon_entries(value: object) -> tuple[list[str], list[str]]:
     return entries, notices
 
 
+#무기타입의 중복 및 종류에 따른 검수 유형 분류
 def _duplicate_status(entries: list[str]) -> str:
     weapon_kinds = [
         WEAPON_NUMBER_SUFFIX_RE.sub("", entry).strip().casefold()
@@ -125,12 +129,14 @@ def _duplicate_status(entries: list[str]) -> str:
     return "서로 다른 복수 무기타입"
 
 
+#이미지 경로에서 파일명 추출
 def _image_filename(value: object) -> str:
     if not isinstance(value, str):
         return ""
     return value.replace("\\", "/").rsplit("/", maxsplit=1)[-1]
 
 
+#검수 오류 목록에 상세 내역 추가
 def _record_error(
     errors: list[dict[str, str]],
     folder_path: str,
@@ -148,6 +154,7 @@ def _record_error(
     )
 
 
+#JSON 한 파일에서 복수 무기타입 검수 후보 추출
 def _process_json_file(json_path: Path) -> FileResult:
     result = FileResult(path=json_path)
     try:
@@ -201,10 +208,12 @@ def _process_json_file(json_path: Path) -> FileResult:
     return result
 
 
+#경로 중복 검사용 비교 키 생성
 def _normalized_path_key(path: Path) -> str:
     return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
 
+#입력 경로 검증 및 중복 탐색 대상 정리
 def _resolve_inputs(
     input_paths: Iterable[str | Path],
     errors: list[dict[str, str]],
@@ -245,6 +254,7 @@ def _resolve_inputs(
     return non_overlapping_roots, direct_only_files
 
 
+#개별 파일과 하위 폴더의 JSON 파일을 중복 없이 탐색
 def _walk_json_files(
     roots: list[Path],
     direct_files: list[Path],
@@ -278,6 +288,7 @@ def _walk_json_files(
                 _record_error(errors, str(current), "", "", f"폴더를 탐색할 수 없습니다: {exc}")
 
 
+#입력 JSON의 복수 무기타입 검수 후보 수집
 def review_paths(
     input_paths: Iterable[str | Path],
     progress_callback: Callable[[int], None] | None = None,
@@ -301,6 +312,7 @@ def review_paths(
     exhausted = False
     discovery_seconds = time.perf_counter() - discovery_started
 
+    #동시 처리 한도까지 JSON 검수 작업 제출
     def submit_until_full(executor: ThreadPoolExecutor) -> None:
         nonlocal exhausted, discovery_seconds
         while not exhausted and len(pending) < max_pending:
@@ -363,6 +375,7 @@ def review_paths(
     )
 
 
+#복수 무기타입 검수 목록과 오류 내역의 엑셀 저장
 def write_workbook(result: ReviewResult, output_path: str | Path) -> Path:
     output = Path(output_path)
     workbook = Workbook()
@@ -434,10 +447,12 @@ def write_workbook(result: ReviewResult, output_path: str | Path) -> Path:
     return output.resolve()
 
 
+#검수할 파일 및 폴더 경로 입력
 def read_input_paths() -> list[str]:
     return read_paths("(여러 경로는 줄마다 입력하고, 완료하려면 빈 줄을 입력하세요.)")
 
 
+#복수 무기타입 검수 실행 및 엑셀 저장
 def main() -> int:
     input_paths = read_input_paths()
     if not input_paths:

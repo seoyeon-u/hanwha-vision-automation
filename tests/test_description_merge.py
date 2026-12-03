@@ -9,6 +9,7 @@ from description_merge.main import main
 
 
 class DescriptionMergeTests(unittest.TestCase):
+    #파일명 기준 설명 병합과 원본 보존 검증
     def test_cli_updates_by_basename_and_preserves_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
