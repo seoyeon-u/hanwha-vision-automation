@@ -12,6 +12,7 @@ OUTPUT_FILENAME = "오탐레이블링_집계.xlsx"
 HEADERS = ("구분", "폴더", "이미지 수", "총 객체 수")
 
 
+#COCO JSON의 이미지 및 어노테이션 수 집계
 def count_annotations(path: Path) -> tuple[int, int]:
     # JSON 배열의 길이를 사용하므로 같은 이미지의 객체도 각각 집계한다.
     with path.open("rb") as source:
@@ -29,6 +30,7 @@ def count_annotations(path: Path) -> tuple[int, int]:
     return len(data["images"]), len(data["annotations"])
 
 
+#폴더별 집계 결과와 합계를 엑셀로 저장
 def save_report(output_path: Path, rows: list[tuple[str, str, int, int]]) -> None:
     workbook = Workbook()
     sheet = workbook.active
@@ -71,6 +73,7 @@ def save_report(output_path: Path, rows: list[tuple[str, str, int, int]]) -> Non
         temp_path.replace(output_path)
 
 
+#입력 폴더의 COCO JSON 집계 및 보고서 저장
 def main() -> int:
     try:
         raw_path = input("최상위 _오탐레이블링 폴더 경로를 입력하세요: ")

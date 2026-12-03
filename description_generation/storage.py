@@ -1,4 +1,4 @@
-"""Persist generated Descriptions and resumable job checkpoints."""
+"""생성된 설명 저장 및 작업 재개용 체크포인트 관리"""
 import json
 import logging
 import os
@@ -12,6 +12,7 @@ from . import config as cfg
 LOGGER = logging.getLogger("descriptions")
 
 
+#이어서 실행할 때 체크포인트의 기존 설명 불러오기
 def load_results() -> dict[str, str]:
     results = {}
     if not cfg.RESUME:
@@ -36,6 +37,7 @@ def load_results() -> dict[str, str]:
     return results
 
 
+#생성 설명과 재개 키의 체크포인트 추가 기록
 def append_checkpoint(image_path: str, description: str, job_key: str | None = None) -> None:
     with cfg.CHECKPOINT_FILE.open("a", encoding="utf-8") as handle:
         # Leading newline separates a possibly interrupted final line from the new entry.
@@ -47,6 +49,7 @@ def append_checkpoint(image_path: str, description: str, job_key: str | None = N
         os.fsync(handle.fileno())
 
 
+#이미지 경로와 영문 설명의 엑셀 저장
 def save_excel(rows: list[tuple[str, str]]) -> bool:
     workbook = Workbook()
     sheet = workbook.active

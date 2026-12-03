@@ -1,4 +1,4 @@
-"""Draw Labelme geometry on a bounded image preview."""
+"""크기가 제한된 이미지 미리보기에 LabelMe 도형 표시"""
 from __future__ import annotations
 
 import math
@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageOps
 SHAPES = {"rectangle": 2, "polygon": 3, "circle": 2, "point": 1, "line": 2, "linestrip": 2}
 
 
+#어노테이션 도형 좌표의 형식 및 범위 검증
 def shape_points(shape: dict) -> list[list[float]]:
     points = shape.get("points")
     if not isinstance(points, list) or any(
@@ -20,6 +21,7 @@ def shape_points(shape: dict) -> list[list[float]]:
     return points
 
 
+#이미지 위에 어노테이션 도형 표시 및 선택 객체 강조
 def draw_annotation(content: bytes, annotation: dict, selected: int) -> tuple[Image.Image, list[int]]:
     with Image.open(BytesIO(content)) as source:
         if source.width * source.height > 40_000_000:

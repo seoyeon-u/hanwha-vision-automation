@@ -1,4 +1,4 @@
-"""Annotation is untrusted data; instructions live only in this module."""
+"""어노테이션을 입력 데이터로만 사용하는 영문 설명 생성 지시문 정의"""
 import json
 
 SYSTEM_PROMPT = """Write exactly one concise, objective English description of the supplied image.
@@ -153,6 +153,7 @@ Output only the final description.
 """
 
 
+#어노테이션과 영문 설명 생성 지시를 포함한 프롬프트 구성
 def build_annotation_text(annotation: dict) -> str:
     return ("Write exactly one English description for this image entry. Return only the "
             "description body. Every fact must match this authoritative annotation JSON; "

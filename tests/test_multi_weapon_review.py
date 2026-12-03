@@ -14,16 +14,19 @@ from data_preprocessing.multi_weapon_review import (
 
 
 class MultiWeaponReviewTests(unittest.TestCase):
+    #복수 무기타입 검수 테스트용 임시 경로 준비
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary_directory.cleanup)
         self.root = Path(self.temporary_directory.name)
 
+    #검수 테스트용 JSON 작성
     def write_json(self, path, data):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return path
 
+    #복수 값 추출과 중복 유형 분류 검증
     def test_extracts_only_multiple_values_and_classifies_duplicates(self):
         path = self.write_json(
             self.root / "folder" / "data.json",
@@ -53,6 +56,7 @@ class MultiWeaponReviewTests(unittest.TestCase):
         self.assertEqual(result.items[4].duplicate_status, "중복 및 복수 무기타입")
         self.assertEqual(result.items[0].image_filename, "frame-001.png")
 
+    #배열 원본 값 보존 및 UTF-8 BOM 처리 검증
     def test_array_entries_preserve_raw_value_and_accept_utf8_bom(self):
         path = self.root / "bom.json"
         path.write_text(
@@ -67,6 +71,7 @@ class MultiWeaponReviewTests(unittest.TestCase):
         self.assertEqual(result.items[0].weapon_value, '["소총_1","소총_2"]')
         self.assertEqual(result.items[0].weapon_count, 2)
 
+    #하위 폴더 탐색 및 겹치는 입력 경로의 중복 제거 검증
     def test_scans_nested_folders_and_deduplicates_overlapping_inputs(self):
         nested = self.root / "top" / "nested"
         file_path = self.write_json(
@@ -77,6 +82,7 @@ class MultiWeaponReviewTests(unittest.TestCase):
         self.assertEqual(result.total_json_files, 1)
         self.assertEqual(len(result.items), 1)
 
+    #개별 JSON 경로의 검수 처리 검증
     def test_accepts_a_standalone_json_file(self):
         path = self.write_json(
             self.root / "standalone.json",
@@ -87,6 +93,7 @@ class MultiWeaponReviewTests(unittest.TestCase):
         self.assertEqual(len(result.items), 1)
         self.assertEqual(result.items[0].json_filename, "standalone.json")
 
+    #잘못된 JSON과 누락된 shapes 및 경로의 오류 기록과 검수 계속 진행 검증
     def test_bad_json_missing_shapes_and_missing_path_are_logged_without_abort(self):
         folder = self.root / "broken"
         folder.mkdir()
@@ -98,6 +105,7 @@ class MultiWeaponReviewTests(unittest.TestCase):
         self.assertEqual(len(result.errors), 3)
         self.assertTrue(any("shapes 필드" in item["오류 내용"] for item in result.errors))
 
+    #대량 JSON 처리와 진행 상황 알림 검증
     def test_handles_many_files_and_reports_progress(self):
         folder = self.root / "many"
         for index in range(1000):
@@ -113,6 +121,7 @@ class MultiWeaponReviewTests(unittest.TestCase):
         self.assertTrue(progress)
         self.assertEqual(progress[-1], 1000)
 
+    #검수 엑셀의 헤더와 하이퍼링크 및 빈 결과 처리 검증
     def test_workbook_headers_hyperlinks_and_empty_output(self):
         path = self.write_json(
             self.root / "data.json",

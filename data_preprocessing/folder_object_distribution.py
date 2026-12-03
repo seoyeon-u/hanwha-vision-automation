@@ -1,4 +1,4 @@
-"""Aggregate LabelMe JSON annotations into a folder-level Excel workbook."""
+"""LabelMe JSON 어노테이션의 폴더별 객체 분포 집계 및 엑셀 저장"""
 
 from __future__ import annotations
 
@@ -70,6 +70,7 @@ class AnalysisResult:
     timings: dict[str, float] = field(default_factory=dict)
     independent_weapon_bboxes: list[WeaponBBoxDetail] = field(default_factory=list)
 
+    #오류가 발생한 고유 JSON 파일 수 집계
     @property
     def error_json_count(self) -> int:
         return len(
@@ -80,6 +81,7 @@ class AnalysisResult:
             }
         )
 
+    #전체 폴더의 무기타입별 건수 합산
     @property
     def weapon_totals(self) -> Counter[str]:
         totals: Counter[str] = Counter()
@@ -111,6 +113,7 @@ class WeaponBBoxDetail:
     bbox_coordinates: str
 
 
+#집계 오류 목록에 상세 내역 추가
 def _error(
     errors: list[dict[str, str]],
     folder_path: str,
@@ -128,6 +131,7 @@ def _error(
     )
 
 
+#보고서에 표시할 폴더 경로 생성
 def _display_paths(
     folders: Iterable[Path], roots: list[Path]
 ) -> dict[Path, str]:
@@ -167,6 +171,7 @@ def _display_paths(
     return result
 
 
+#JSON 한 파일의 객체 분포와 검증 오류 추출
 def _process_json_file(json_path: Path) -> ProcessedFile:
     errors: list[dict[str, str]] = []
     result = ProcessedFile(json_path, readable_json=False, errors=errors)
@@ -266,6 +271,7 @@ def _process_json_file(json_path: Path) -> ProcessedFile:
     return result
 
 
+#입력 경로 탐색 및 폴더별 객체 분포 집계
 def analyze_paths(
     input_paths: Iterable[str | Path],
     progress_callback: Callable[[int, int], None] | None = None,
@@ -320,6 +326,7 @@ def analyze_paths(
     json_folders: set[Path] = set()
     root_json_presence: dict[Path, bool] = {path: False for path in directory_roots}
 
+    #경로 탐색 중 발생한 오류 기록
     def scan_failure(path: Path, exc: OSError) -> None:
         _error(
             errors,
@@ -415,6 +422,7 @@ def analyze_paths(
     independent_weapon_bboxes: list[WeaponBBoxDetail] = []
     processing_started = time.perf_counter()
     progress_started = processing_started
+    #파일별 객체 수 합산 및 상세 정보와 오류 추가
     def merge_processed_file(processed: ProcessedFile) -> None:
         nonlocal total_objects, total_json_files, merge_seconds
         merge_started = time.perf_counter()
@@ -434,6 +442,7 @@ def analyze_paths(
         file_errors.extend(processed.errors)
         merge_seconds += time.perf_counter() - merge_started
 
+    #처리 완료 건수에 따른 진행 상황 알림
     def report_progress(completed: int) -> None:
         nonlocal progress_started
         if progress_callback is None:
@@ -535,6 +544,7 @@ def analyze_paths(
     )
 
 
+#폴더별 객체 분포와 검증 내역의 엑셀 저장
 def write_workbook(result: AnalysisResult, output_path: str | Path) -> Path:
     """Write the summary and, when needed, the validation log."""
     output = Path(output_path)
@@ -662,10 +672,12 @@ def write_workbook(result: AnalysisResult, output_path: str | Path) -> Path:
     return output.resolve()
 
 
+#객체 분포를 집계할 파일 및 폴더 경로 입력
 def read_input_paths() -> list[str]:
     return read_paths("(여러 경로는 줄마다 붙여넣고, 입력을 마치려면 빈 줄을 입력하세요.)")
 
 
+#입력 경로의 객체 분포 집계 및 엑셀 저장
 def main() -> int:
     input_paths = read_input_paths()
     run_started = time.perf_counter()

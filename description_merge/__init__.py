@@ -1,1 +1,1 @@
-"""Repository workflow package."""
+"""엑셀 이미지 설명 병합 패키지"""

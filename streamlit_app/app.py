@@ -1,4 +1,4 @@
-"""Run with `python -m streamlit run streamlit_app/app.py` from the repository root."""
+"""저장소 루트에서 `python -m streamlit run streamlit_app/app.py` 명령으로 대시보드 실행"""
 from __future__ import annotations
 
 import logging
@@ -25,16 +25,19 @@ ANOMALY_LABELS = {
 LOGGER = logging.getLogger(__name__)
 
 
+#업로드 데이터와 분석 결과 및 필터 상태 초기화
 def reset_upload() -> None:
     for key in ("dataset", "result", "run_error", "folder_filter", "review_kind", "review_folder",
                 "review_class", "review_item", "anomaly_type"):
         st.session_state.pop(key, None)
 
 
+#최상위 폴더의 화면 표시 이름 변환
 def folder_label(folder: str) -> str:
     return "최상위 폴더" if folder == "." else folder
 
 
+#파일별 오류 원인을 표로 표시
 def show_issues(issues: list[Issue]) -> None:
     st.dataframe(pd.DataFrame(
         [{"파일": excel_text(issue.file), "상세 원인": excel_text(issue.reason)} for issue in issues],
@@ -42,6 +45,7 @@ def show_issues(issues: list[Issue]) -> None:
     ), hide_index=True, width="stretch")
 
 
+#업로드 파일 수와 검증 시간 및 오류 표시
 def show_upload(dataset: Dataset) -> None:
     with st.container(border=True):
         st.subheader("업로드 현황")
@@ -61,6 +65,7 @@ def show_upload(dataset: Dataset) -> None:
                 show_issues(issues)
 
 
+#이미지와 객체 및 검수 후보 집계 표시
 def show_summary(result: Result) -> None:
     st.subheader("분석 결과 요약")
     images, objects, reviews, elapsed = st.columns(4)
@@ -74,6 +79,7 @@ def show_summary(result: Result) -> None:
         st.caption("이미지가 포함되지 않아 유효한 어노테이션 수를 이미지 수로 표시합니다.")
 
 
+#클래스별 객체 분포와 폴더별 통계 표시
 def show_distribution(result: Result) -> None:
     st.header("객체 클래스별 분포")
     bar, pie = object_figures(result.classes)
@@ -117,6 +123,7 @@ def show_distribution(result: Result) -> None:
         st.plotly_chart(folder_figure(frame, "객체 수"), width="stretch", key="folder_objects")
 
 
+#유형별 이상 건수와 선택 유형의 상세 내역 표시
 def show_anomalies(result: Result) -> None:
     st.header("데이터 이상 현황")
     for column, (label, key) in zip(st.columns(4), ANOMALY_LABELS.items()):
@@ -132,6 +139,7 @@ def show_anomalies(result: Result) -> None:
         st.caption("이 유형에서 발견된 항목이 없습니다.")
 
 
+#선택한 검수 항목의 이미지와 객체 속성 표시
 def show_review_detail(dataset: Dataset, result: Result, selected: ReviewRow) -> None:
     annotation = labelme(dataset.annotations[selected.path])
     st.subheader("선택한 검수 항목")
@@ -155,6 +163,7 @@ def show_review_detail(dataset: Dataset, result: Result, selected: ReviewRow) ->
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 
+#복수 무기타입 검수 후보 집계 및 필터 목록 표시
 def show_reviews(dataset: Dataset, result: Result) -> None:
     st.header("복수 무기타입 검수")
     counts = Counter(row.kind for row in result.reviews)
@@ -193,6 +202,7 @@ def show_reviews(dataset: Dataset, result: Result) -> None:
         show_review_detail(dataset, result, selection)
 
 
+#데이터셋 업로드와 분석 결과 화면 구성
 def main() -> None:
     st.set_page_config(page_title=TITLE, layout="wide", initial_sidebar_state="expanded")
     st.html("""<style>

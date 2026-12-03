@@ -1,4 +1,4 @@
-"""Exercise uploads, legacy analysis, report compatibility and Streamlit reruns."""
+"""업로드, 기존 분석, 보고서 호환성 및 Streamlit 재실행 테스트"""
 from __future__ import annotations
 
 import json
@@ -26,10 +26,12 @@ class Upload:
     name: str
     data: bytes
 
+    #테스트용 업로드 데이터 크기 계산
     @property
     def size(self):
         return len(self.data)
 
+    #테스트용 업로드 데이터 바이트 반환
     def getvalue(self):
         return self.data
 
@@ -38,17 +40,20 @@ SHAPE = {"label": "전차", "shape_type": "rectangle", "points": [[10, 10], [35,
          "무기타입": ["포/포탑_1", "원격무장"]}
 
 
+#이미지 경로와 도형 목록을 포함한 테스트용 JSON 생성
 def annotation(image, *shapes):
     return json.dumps({"imagePath": image, "imageWidth": 50, "imageHeight": 40,
                        "shapes": list(shapes)}, ensure_ascii=False).encode()
 
 
+#테스트용 PNG 이미지 생성
 def png():
     data = BytesIO()
     Image.new("RGB", (100, 80), "white").save(data, "PNG")
     return data.getvalue()
 
 
+#지정한 파일을 묶은 테스트용 ZIP 생성
 def archive(entries):
     data = BytesIO()
     with ZipFile(data, "w") as zipped:
@@ -57,6 +62,7 @@ def archive(entries):
     return data.getvalue()
 
 
+#분석 테스트용 이미지와 JSON이 포함된 ZIP 생성
 def sample():
     return archive({
         "lot-a/a.json": annotation("a.png", SHAPE, {"label": "소총", "points": [[8, 8], [10, 10]]}),
@@ -73,6 +79,7 @@ def sample():
 
 
 class DatasetTests(unittest.TestCase):
+    #ZIP 분석 통계와 기존 집계 결과의 일치 및 엑셀 출력 검증
     def test_legacy_results_zip_statistics_and_excel(self):
         dataset = file_handler.prepare_uploads([Upload("dataset.zip", sample())])
         result = run_analysis(dataset, "all")
@@ -101,6 +108,7 @@ class DatasetTests(unittest.TestCase):
             finally:
                 workbook.close()
 
+    #JSON 전용 데이터셋의 선택 분석 모드 동작 검증
     def test_json_only_and_selected_mode(self):
         dataset = file_handler.prepare_uploads([
             Upload("a.json", annotation("a.png", SHAPE)), Upload("bad.json", b"{"), Upload("structure.json", b"[]"),
@@ -119,6 +127,7 @@ class DatasetTests(unittest.TestCase):
         self.assertIsNone(selected.total_objects)
         self.assertEqual(list(selected.workbooks), [review.OUTPUT_FILENAME])
 
+    #손상된 ZIP과 허용되지 않는 경로 및 중복·용량 제한 처리 검증
     def test_damaged_archive_unsafe_paths_duplicates_and_size(self):
         upload = Upload("mixed.zip", archive({
             "../escape.json": b"{}", "C:/escape.json": b"{}", "lot/CON.txt": b"bad",
@@ -132,6 +141,7 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(len(dataset.upload_issues), 8)
         self.assertEqual(len(dataset.json_issues), 0)
 
+    #거부된 파일의 압축 해제 용량 합산 검증
     def test_expansion_budget_includes_rejected_members(self):
         content = annotation("a.png")
         upload = Upload("limited.zip", archive({"a.json": content, "A.JSON": content, "b.json": content}))
@@ -141,6 +151,7 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(len(dataset.upload_issues), 2)
         self.assertIn("용량 제한", dataset.upload_issues[-1].reason)
 
+    #대응 이미지 폴더 매칭과 미리보기 좌표 보정 검증
     def test_mirrored_image_folders_and_coordinate_scaling(self):
         dataset = file_handler.prepare_uploads([Upload("paired.zip", archive({
             "batch/labels/small/a.json": annotation("a.png", SHAPE),
@@ -159,6 +170,7 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(rendered.getpixel((66, 20)), (246, 163, 28))
         self.assertEqual(skipped, [2])
 
+    #분포 그래프의 클래스 순서와 객체 수 및 비율 검증
     def test_chart_values(self):
         bar, pie = object_figures({"A": 1, "B": 3, "C": 0})
         self.assertEqual(list(bar.data[0].x), ["B", "A", "C"])
@@ -167,6 +179,7 @@ class DatasetTests(unittest.TestCase):
 
 
 class StreamlitTests(unittest.TestCase):
+    #대시보드 업로드·분석·필터·다운로드·초기화 동작 검증
     def test_upload_run_filters_downloads_and_reset(self):
         path = Path(__file__).resolve().parents[1] / "streamlit_app" / "app.py"
         app = AppTest.from_file(str(path), default_timeout=25).run()

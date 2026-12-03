@@ -15,16 +15,19 @@ from data_preprocessing.folder_object_distribution import (
 
 
 class FolderObjectDistributionTests(unittest.TestCase):
+    #폴더별 집계 테스트용 임시 경로 준비
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary_directory.cleanup)
         self.root = Path(self.temporary_directory.name)
 
+    #지정한 인코딩으로 테스트용 JSON 작성
     def write_json(self, path, data, encoding="utf-8"):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False), encoding=encoding)
         return path
 
+    #이미지 없이 JSON 5개를 집계한 객체 분포 검증
     def test_five_file_expected_distribution_and_no_images(self):
         folder = self.root / "샘플 폴더"
         for index in range(5):
@@ -54,6 +57,7 @@ class FolderObjectDistributionTests(unittest.TestCase):
         for label in ("민간인", "군인", "전차", "자주포", "장갑차", "소총", "대전차화기", "포/포탑"):
             self.assertEqual(summary.counts[label], 0)
 
+    #하위 폴더 탐색과 중복 경로 및 이미지 처리 검증
     def test_nested_folders_duplicate_paths_and_images(self):
         first = self.root / "top" / "same"
         second = self.root / "top" / "child" / "same"
@@ -68,6 +72,7 @@ class FolderObjectDistributionTests(unittest.TestCase):
         self.assertEqual(len({folder.display_path for folder in result.folders}), 2)
         self.assertTrue(any("child" in folder.display_path for folder in result.folders))
 
+    #병렬 집계와 순차 집계 결과의 일치 검증
     def test_parallel_workers_match_sequential_results(self):
         folder = self.root / "parallel"
         for index in range(24):
@@ -97,6 +102,7 @@ class FolderObjectDistributionTests(unittest.TestCase):
             parallel.independent_weapon_bboxes,
         )
 
+    #독립 무기 바운딩 박스의 집계 건수와 원본 경로 검증
     def test_independent_weapon_bbox_details_match_counts_and_source_paths(self):
         first_folder = self.root / "검수 완료" / "폴더 A"
         second_folder = self.root / "검수 완료" / "폴더 B"
@@ -168,6 +174,7 @@ class FolderObjectDistributionTests(unittest.TestCase):
         self.assertEqual(sheet["F2"].value, r"images\not-present.png")
         self.assertEqual(sheet["G2"].value, 4)
 
+    #무기 속성만 있는 경우 상세 행 제외 및 빈 시트 헤더 유지 검증
     def test_weapon_attributes_do_not_create_detail_rows_and_empty_sheet_has_header(self):
         path = self.write_json(
             self.root / "attributes-only" / "attributes.json",
@@ -194,6 +201,7 @@ class FolderObjectDistributionTests(unittest.TestCase):
         self.assertEqual(sheet["A1"].value, "번호")
         self.assertEqual(sheet["H1"].value, "BBox 좌표")
 
+    #대표 라벨과 계층형 라벨의 바운딩 박스 집계 검증
     def test_bbox_representative_label_only_and_hierarchical_labels(self):
         path = self.write_json(
             self.root / "weapons" / "weapons.json",
@@ -229,6 +237,7 @@ class FolderObjectDistributionTests(unittest.TestCase):
             any("인식되지 않는 대표 label" in error["오류 또는 확인 필요 사유"] for error in result.errors)
         )
 
+    #잘못된 JSON과 누락된 shapes 및 미등록 라벨과 UTF-8 BOM 처리 검증
     def test_bad_json_missing_shapes_unknown_label_and_utf8_bom(self):
         folder = self.root / "edge cases"
         folder.mkdir()
@@ -252,6 +261,7 @@ class FolderObjectDistributionTests(unittest.TestCase):
         self.assertIn("인식되지 않는 대표 label", reasons)
         self.assertIn("경로를 찾을 수 없거나 접근", reasons)
 
+    #엑셀 보고서의 헤더와 합계 및 오류 기록 검증
     def test_workbook_headers_totals_and_error_log(self):
         self.write_json(
             self.root / "output" / "data.json",

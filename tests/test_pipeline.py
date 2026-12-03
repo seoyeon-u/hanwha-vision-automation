@@ -1,4 +1,4 @@
-﻿"""Offline behavioral tests. No real API requests and no user data changes."""
+﻿"""실제 API 호출이나 사용자 데이터 변경이 없는 설명 생성 오프라인 테스트"""
 import asyncio
 import json
 from pathlib import Path
@@ -16,6 +16,7 @@ from PIL import Image
 from description_generation import config as cfg, main
 
 
+#이미지 경로와 객체 속성이 포함된 테스트용 어노테이션 생성
 def fixture(image_path="m1-1-001.png"):
     return {
         "imagePath": image_path, "valid": False,
@@ -25,11 +26,13 @@ def fixture(image_path="m1-1-001.png"):
     }
 
 
+#테스트용 API 응답 객체 생성
 def response(text="One tank is facing to the side. Its mounted weapons have unspecified directions."):
     return SimpleNamespace(status="completed", output_text=text)
 
 
 class PipelineTests(unittest.TestCase):
+    #설명 생성 테스트용 임시 경로와 설정 준비
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -48,11 +51,13 @@ class PipelineTests(unittest.TestCase):
             directory.mkdir(parents=True)
         cfg.ENV_FILE.write_text("OPENAI_API_KEY=test-key\n", encoding="utf-8")
 
+    #테스트용 어노테이션 JSON 작성
     def write_json(self, name="sample.json", value=None):
         path = cfg.JSON_DIR / name
         path.write_text(json.dumps(fixture() if value is None else value, ensure_ascii=False), encoding="utf-8")
         return path
 
+    #실제 어노테이션 구조와 valid가 false인 데이터의 파싱 검증
     def test_real_schema_and_false_valid(self):
         original, annotation = main.parse_annotation(self.write_json())
         self.assertEqual(original, "m1-1-001.png")
@@ -64,6 +69,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(tank["weapon_directions"], ["other", "other"])
         self.assertEqual(tank["bbox"], [782, 319, 1170, 475])
 
+    #객체 수 집계와 인물별 속성 추출 검증
     def test_counts_and_individual_person_attributes(self):
         value = fixture()
         value["shapes"] = [
@@ -75,6 +81,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(annotation["objects"][0]["weapon_types"], ["rifle"])
         self.assertIs(annotation["objects"][1]["armed"], False)
 
+    #상대 경로 기반 이미지 매칭과 복수 후보 오류 검증
     def test_relative_stem_and_ambiguity(self):
         nested = cfg.IMAGE_DIR / "nested"
         nested.mkdir()
@@ -90,6 +97,7 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
             matcher.resolve(annotation)
 
+    #하위 폴더 JSON과 최상위 이미지의 대체 매칭 검증
     def test_nested_annotation_falls_back_to_flat_image(self):
         stem = "20240528_101454-frame-003225"
         annotation = cfg.JSON_DIR / "20240528" / f"{stem}.json"
@@ -101,6 +109,7 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
             main.ImageMatcher(cfg.IMAGE_DIR).resolve(annotation)
 
+    #API 입력용 이미지 변환과 유효성 검사 검증
     def test_image_conversion_and_validation(self):
         bmp = cfg.IMAGE_DIR / "sample.bmp"
         Image.new("RGB", (3, 3)).save(bmp)
@@ -109,6 +118,7 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(OSError):
             main.image_data_url(bmp)
 
+    #외부 폴더의 하위 JSON 탐색과 상대 경로 이미지 매칭 검증
     def test_external_folder_reads_nested_json_and_relative_image(self):
         source = self.root / "SSD 데이터" / "1차 납품" / "01-17-27-52"
         nested = source / "nested"
@@ -125,12 +135,14 @@ class PipelineTests(unittest.TestCase):
         client.responses.create.assert_awaited_once()
         self.assertEqual(len(list(source.rglob("*"))), 4)
 
+    #입력 폴더 누락 시 오류 발생 및 폴더 생성 방지 검증
     def test_missing_input_folder_is_not_created(self):
         missing = self.root / "disconnected_ssd"
         with patch.object(cfg, "IMAGE_DIR", missing), self.assertRaises(FileNotFoundError):
             main.run()
         self.assertFalse(missing.exists())
 
+    #제외 대상 JSON과 엑셀 파일의 처리 대상 제외 검증
     def test_excluded_json_and_excel_are_not_processed(self):
         self.write_json("1ST_TEST.json", fixture("excluded.png"))
         nested = cfg.JSON_DIR / "nested"
@@ -141,6 +153,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(main.run(), 0)
             constructor.assert_not_called()
 
+    #빈 응답 재시도와 이미지·어노테이션 동시 전달 검증
     @patch("description_generation.main.asyncio.sleep")
     def test_empty_response_retry_and_combined_input(self, sleep):
         client = MagicMock()
@@ -157,6 +170,7 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse(request["store"])
         sleep.assert_called_once()
 
+    #요청 제한 오류의 재시도와 영구 오류 처리 검증
     @patch("description_generation.main.asyncio.sleep")
     def test_rate_limit_retry_and_permanent_error(self, sleep):
         client = MagicMock()
@@ -173,6 +187,7 @@ class PipelineTests(unittest.TestCase):
             asyncio.run(main.generate_description(client, {}, "data:image/png;base64,AAAA"))
         self.assertEqual(client.responses.create.call_count, 1)
 
+    #반복된 빈 응답의 재시도 종료 및 응답 형식 검증
     @patch("description_generation.main.asyncio.sleep")
     def test_exhausted_empty_response_and_format_validation(self, sleep):
         client = MagicMock()
@@ -186,6 +201,7 @@ class PipelineTests(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(main.InvalidDescription):
                 main.validate_description(text)
 
+    #API 크레딧 또는 사용 한도 오류 발생 시 재시도 생략 검증
     @patch("description_generation.main.asyncio.sleep")
     def test_quota_errors_are_not_retried(self, sleep):
         request = httpx.Request("POST", "https://api.openai.com/v1/responses")
@@ -203,6 +219,7 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(main.api_error_details(error), (code, "insufficient_quota"))
         sleep.assert_not_called()
 
+    #서버가 지정한 최소 재시도 대기 시간의 적용 검증
     def test_retry_after_minimum_is_not_capped(self):
         request = httpx.Request("POST", "https://api.openai.com/v1/responses")
         error = RateLimitError("test", response=httpx.Response(429, request=request, headers={"Retry-After": "90"}),
@@ -211,6 +228,7 @@ class PipelineTests(unittest.TestCase):
         error.response.headers["Retry-After"] = "invalid"
         self.assertGreater(main.retry_delay(error, 1), 0)
 
+    #사용 한도 오류 이후 요청 차단 및 전체 행 저장 검증
     def test_quota_error_blocks_later_requests_but_exports_all_rows(self):
         self.write_json("a.json", fixture("first.png"))
         self.write_json("b.json", fixture("second.png"))
@@ -235,6 +253,7 @@ class PipelineTests(unittest.TestCase):
         finally:
             workbook.close()
 
+    #엑셀의 원본 경로 보존과 체크포인트 복구 검증
     def test_excel_original_paths_and_checkpoint_recovery(self):
         original = "=folder\\sample.png"
         self.assertTrue(main.save_excel([(original, "One tank is visible."), ("failed.png", "")]))
@@ -254,6 +273,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(results, {job_key: "One soldier is standing."})
         self.assertNotIn("failed.png", results)
 
+    #개별 작업 실패 후 실행 지속 및 재개 시 API 호출 생략 검증
     def test_pipeline_continues_then_resumes_without_api_calls(self):
         self.write_json("a_missing.json", fixture("missing.png"))
         self.write_json("b_good.json")
@@ -276,6 +296,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(main.run(), 1)
             constructor.assert_not_called()
 
+    #새 실행에서 모든 어노테이션에 대한 API 호출 검증
     def test_fresh_runs_call_api_for_every_annotation(self):
         self.write_json("a.json")
         self.write_json("b.json")
@@ -300,6 +321,7 @@ class PipelineTests(unittest.TestCase):
         finally:
             workbook.close()
 
+    #엑셀 저장 실패 시 성공한 작업의 체크포인트 보존 검증
     def test_locked_excel_keeps_success_checkpoint(self):
         job_key = "job:v2:" + "b" * 64
         main.append_checkpoint("good.png", "One tank is visible.", job_key)
@@ -307,6 +329,7 @@ class PipelineTests(unittest.TestCase):
             self.assertFalse(main.save_excel([("good.png", "One tank is visible.")]))
         self.assertEqual(main.load_results()[job_key], "One tank is visible.")
 
+    #최대 동시 요청 수와 출력 행 순서 검증
     def test_concurrency_limit_and_output_order(self):
         for index in range(12):
             name = f"image{index:02}.png"
@@ -315,6 +338,7 @@ class PipelineTests(unittest.TestCase):
         active = peak = 0
         all_active = asyncio.Event()
 
+        #동시 요청 수 집계와 10개 요청 동기화를 위한 모의 응답 생성
         async def create(**kwargs):
             nonlocal active, peak
             active += 1
@@ -339,6 +363,7 @@ class PipelineTests(unittest.TestCase):
         finally:
             workbook.close()
 
+    #진행 로그의 예상 남은 시간 계산 검증
     def test_progress_estimates_remaining_time(self):
         with self.assertLogs(main.LOGGER, level="INFO") as logs:
             main.log_progress(0, 10, 0)
@@ -351,6 +376,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("예상 남은 시간 00:00:00", logs.output[2])
         self.assertEqual(main.format_duration(3661), "01:01:01")
 
+    #동시 요청 20개와 50개에서의 처리 및 엑셀 1회 저장 검증
     def test_twenty_and_fifty_workers_and_single_excel_save(self):
         for count in (20, 50):
             with self.subTest(workers=count):
@@ -361,6 +387,7 @@ class PipelineTests(unittest.TestCase):
                 active = peak = 0
                 all_active = asyncio.Event()
 
+                #목표 동시 요청 수에 맞춘 작업 동기화 및 모의 응답 생성
                 async def create(**kwargs):
                     nonlocal active, peak
                     active += 1
@@ -385,6 +412,7 @@ class PipelineTests(unittest.TestCase):
         with patch.object(cfg, "MAX_CONCURRENT_REQUESTS", 51), self.assertRaises(ValueError):
             main.run()
 
+    #실행 중단 시 체크포인트 저장과 이후 작업 재개 검증
     def test_interruption_checkpoint_then_resume(self):
         for index in range(3):
             self.write_json(f"{index}.json", fixture(f"{index}.png"))
@@ -404,6 +432,7 @@ class PipelineTests(unittest.TestCase):
             save.assert_called_once()
         self.assertEqual(client.responses.create.await_count, 2)
 
+    #경로가 충돌하는 작업의 독립적인 체크포인트 재개 검증
     def test_conflicting_paths_are_not_reused_and_resume_separately(self):
         self.write_json("a.json")
         changed = fixture()
@@ -422,6 +451,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(main.run(), 0)
             constructor.assert_not_called()
 
+    #분리된 입력 폴더에서 이전 JSON 제외 및 하위 경로 이미지 매칭 검증
     def test_split_roots_ignore_old_json_and_match_nested_stems(self):
         for folder, color in [("one", "red"), ("two/deeper", "blue")]:
             image_dir = cfg.IMAGE_DIR / folder
@@ -436,6 +466,7 @@ class PipelineTests(unittest.TestCase):
         (cfg.IMAGE_DIR / "only_old.json").write_text("invalid", encoding="utf-8")
         captured = []
 
+        #어노테이션에 대응하는 이미지 검증 및 모의 설명 생성
         async def generate(client, annotation, image_url, *args):
             marker = annotation["metadata"]["marker"]
             matched = cfg.IMAGE_DIR / marker / "same.png"
@@ -461,6 +492,7 @@ class PipelineTests(unittest.TestCase):
         finally:
             workbook.close()
 
+    #JSON과 이미지 또는 데이터셋 변경 시 이전 결과 무효화 검증
     def test_resume_invalidated_by_json_image_or_dataset_changes(self):
         path = self.write_json("sample.json")
         image = cfg.IMAGE_DIR / "sample.png"
@@ -494,6 +526,7 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(main.run(), 0)
             self.assertEqual(client.responses.create.await_count, 4)
 
+    #이미지 매칭이 모호한 경우 오류 기록 및 다른 작업 계속 처리 검증
     def test_ambiguous_match_logs_error_and_other_jobs_continue(self):
         for name in ("ambiguous", "good"):
             self.write_json(name + ".json")
@@ -507,6 +540,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(client.responses.create.await_count, 1)
         self.assertTrue(any("Ambiguous image" in line and "ambiguous.json" in line for line in logs.output))
 
+    #작업별 지연 해시 계산 및 이벤트 루프 응답성 검증
     def test_hashing_is_lazy_and_keeps_event_loop_responsive(self):
         for index in range(3):
             self.write_json(f"{index}.json", fixture(f"{index}.png"))
@@ -516,6 +550,7 @@ class PipelineTests(unittest.TestCase):
         hashed = []
         original = main.scoped_resume_keys
 
+        #파일별 해시 호출 추적 및 첫 해시 계산 대기 제어
         def fingerprint(files, matcher):
             self.assertEqual(len(files), 1)
             if not hashed:
@@ -524,6 +559,7 @@ class PipelineTests(unittest.TestCase):
             hashed.append(files[0].stem)
             return original(files, matcher)
 
+        #첫 API 호출 전 해시 처리 범위 확인 및 모의 응답 생성
         async def create(**kwargs):
             if client.responses.create.await_count == 1:
                 self.assertEqual(hashed, ["0"], "All files were hashed before the first API call")
@@ -533,6 +569,7 @@ class PipelineTests(unittest.TestCase):
         client.responses.create = AsyncMock(side_effect=create)
         client.close = AsyncMock()
 
+        #비동기 실행 중 해시 작업 대기 확인 및 작업 정리
         async def exercise():
             task = asyncio.create_task(main.run_async())
             try:
@@ -558,6 +595,7 @@ class PipelineTests(unittest.TestCase):
         for message in ("JSON 탐색 시작", "JSON 탐색 완료", "이미지 목록 생성 시작", "이미지 목록 생성 완료", "작업 처리 시작"):
             self.assertTrue(any(message in line for line in logs.output), message)
 
+    #토큰 사용량과 API 실패 통계 검증
     def test_usage_and_api_failure_statistics(self):
         client = MagicMock()
         request = httpx.Request("POST", "https://api.openai.com/v1/responses")
